@@ -71,6 +71,39 @@
 .local-panel summary {
   cursor: pointer;
 }
+.avatar-manager-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+.avatar-manager-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid #4d3f6b;
+  border-radius: 8px;
+  background: #121022;
+}
+.avatar-manager-name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.avatar-manager-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.avatar-manager-actions button {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+}
 .local-messages {
   max-height: 190px;
   overflow: auto;

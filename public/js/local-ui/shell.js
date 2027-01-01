@@ -92,6 +92,13 @@ async function mountShell() {
     toggleAvatarButton.textContent = avatarHidden ? "Show Avatar" : "Hide Avatar";
     window.__syncViewerClickLock?.();
   };
+  const manager = value("details", "", roster);
+  manager.open = true;
+  const managerSummary = value("summary", "Avatar Manager", manager);
+  const managerList = value("div", "", manager);
+  managerList.className = "avatar-manager-list";
+  const addInManager = value("button", "+ Add VRM", manager);
+  addInManager.onclick = () => importButton.click();
   const transcript = value("div", "", panel);
   transcript.className = "local-messages";
   let attachedImage = null;
@@ -297,6 +304,51 @@ async function mountShell() {
     avatarSelect.value = config.focusedAvatarId || "";
     avatarLabel.hidden = !avatars.length;
     emptyScene.hidden = avatars.length > 0;
+    managerSummary.textContent = `Avatar Manager (${avatars.length})`;
+    managerList.replaceChildren(
+      ...avatars.map((avatar) => {
+        const row = document.createElement("div");
+        row.className = "avatar-manager-row";
+        const isActive = avatar.id === config.focusedAvatarId;
+        const label = document.createElement("span");
+        label.className = "avatar-manager-name";
+        label.textContent = (avatar.name || avatar.id) + (isActive ? " (Active)" : "");
+        const actions = document.createElement("span");
+        actions.className = "avatar-manager-actions";
+        if (!isActive) {
+          const useBtn = value("button", "Use", actions);
+          useBtn.onclick = async () => {
+            try {
+              updateRoster(await saveGeneralConfigPatch({ focusedAvatarId: avatar.id }));
+              status.textContent = `Switched to ${avatar.name || "avatar"}.`;
+            } catch (error) {
+              status.textContent = error.message;
+            }
+          };
+        }
+        const removeBtn = value("button", "Remove", actions);
+        removeBtn.onclick = async () => {
+          try {
+            const remaining = config.avatars.filter((item) => item.id !== avatar.id);
+            const nextFocus =
+              config.focusedAvatarId === avatar.id
+                ? remaining[0]?.id || null
+                : config.focusedAvatarId;
+            updateRoster(
+              await saveGeneralConfigPatch({
+                avatars: remaining,
+                focusedAvatarId: nextFocus,
+              }),
+            );
+            status.textContent = `Removed ${avatar.name || "avatar"}.`;
+          } catch (error) {
+            status.textContent = error.message;
+          }
+        };
+        row.append(label, actions);
+        return row;
+      }),
+    );
     group.disabled = avatars.length < 2;
     if (group.disabled) group.checked = false;
     if (previousFocus !== config.focusedAvatarId) {
