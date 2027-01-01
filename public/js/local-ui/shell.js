@@ -1,28 +1,37 @@
 import { loadGeneralConfig, saveGeneralConfigPatch } from "./config.js";
 import { sendBackendMessage, connectBackendWs } from "./transport.js";
+
 let panel, button, config;
-const value = (tag, text, parent) => {
+
+const el = (tag, className, parent, text) => {
   const node = document.createElement(tag);
-  node.textContent = text;
-  parent.append(node);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  if (parent) parent.append(node);
   return node;
 };
+
 function field(parent, name, initial, type = "text") {
-  const label = value("label", name, parent),
-    input = document.createElement(type === "textarea" ? "textarea" : "input");
+  const label = el("label", "", parent, name);
+  const input = document.createElement(type === "textarea" ? "textarea" : "input");
   if (type !== "textarea") input.type = type;
   input.value = initial ?? "";
   label.append(input);
   return input;
 }
+
 async function mountShell() {
   if (panel) return panel;
   config = await loadGeneralConfig();
-  button = value("button", "AikoMate", document.body);
-  button.className = "local-launcher";
+
+  // Bottom-right launcher button
+  button = el("button", "local-launcher", document.body, "AikoMate");
   button.onclick = toggleHomeIsland;
-  panel = value("section", "", document.body);
-  panel.className = "local-panel";
+
+  // Main solid hard-bordered AIRI-layout shell
+  panel = el("section", "local-panel airi-shell", document.body);
+
+  // Lock click-through whenever hovering the UI
   const lockUi = () => window.electronAPI?.setClickLock?.(true);
   const unlockUi = () => window.__syncViewerClickLock?.();
   button.addEventListener("pointerenter", lockUi);
@@ -31,10 +40,40 @@ async function mountShell() {
   panel.addEventListener("pointermove", lockUi);
   panel.addEventListener("pointerleave", unlockUi);
   window.electronAPI?.setClickLock?.(true);
-  const heading = value("header", "", panel);
-  value("strong", "AikoMate · Local AI", heading);
-  const close = value("button", "Hide", heading);
-  close.onclick = closeHomeIsland;
+
+  // === LEFT VERTICAL RAIL (matching AIRI screenshot) ===
+  const rail = el("aside", "airi-rail", panel);
+  const railTop = el("div", "airi-rail-group", rail);
+  const railHideBtn = el("button", "airi-rail-btn", railTop, "◉");
+  railHideBtn.title = "Hide / Show Avatar";
+  const railImportBtn = el("button", "airi-rail-btn", railTop, "+");
+  railImportBtn.title = "Import VRM";
+
+  const railAvatars = el("div", "airi-rail-avatars", rail);
+
+  const railBottom = el("div", "airi-rail-group", rail);
+  const railSettingsBtn = el("button", "airi-rail-btn", railBottom, "⚙");
+  railSettingsBtn.title = "Local AI & Avatar Manager";
+
+  // === RIGHT MAIN COLUMN ===
+  const main = el("div", "airi-main", panel);
+
+  // Top Header (draggable)
+  const heading = el("header", "airi-header", main);
+  const headerLeft = el("div", "airi-header-identity", heading);
+  const headerBadge = el("div", "airi-avatar-badge", headerLeft, "A");
+  const headerText = el("div", "airi-header-text", headerLeft);
+  const headerName = el("strong", "", headerText, config.name || "AikoMate");
+  const headerSub = el("span", "airi-header-sub", headerText, "Local · Ollama");
+
+  const headerActions = el("div", "airi-header-actions", heading);
+  const topHideBtn = el("button", "airi-icon-btn", headerActions, "Hide");
+  topHideBtn.title = "Hide / Show Avatar";
+  const closeBtn = el("button", "airi-icon-btn", headerActions, "×");
+  closeBtn.title = "Close Panel";
+  closeBtn.onclick = closeHomeIsland;
+
+  // Drag panel by header
   const drag = { x: 0, y: 0, left: 0, top: 0, active: false };
   heading.onpointerdown = (event) => {
     if (event.target.closest("button")) return;
@@ -56,10 +95,35 @@ async function mountShell() {
   heading.onpointerup = () => {
     drag.active = false;
   };
-  const roster = value("div", "", panel);
-  const emptyScene = value("p", "Import a VRM to add a desktop companion.", roster);
-  const avatarLabel = value("label", "Character", roster);
-  const avatarSelect = value("select", "", avatarLabel);
+
+  // Avatar visibility toggle helper
+  let avatarHidden = false;
+  const toggleAvatarVisibility = () => {
+    avatarHidden = !avatarHidden;
+    document.querySelectorAll("canvas").forEach((c) => {
+      c.style.visibility = avatarHidden ? "hidden" : "visible";
+    });
+    topHideBtn.textContent = avatarHidden ? "Show" : "Hide";
+    railHideBtn.classList.toggle("is-active", avatarHidden);
+    window.__syncViewerClickLock?.();
+  };
+  topHideBtn.onclick = toggleAvatarVisibility;
+  railHideBtn.onclick = toggleAvatarVisibility;
+
+  // Scrollable Chat Transcript
+  const transcript = el("div", "airi-transcript", main);
+  const statusCard = el("div", "airi-status-card", transcript);
+  const status = el("p", "airi-status-text", statusCard, "Ready — local Ollama connected.");
+  status.setAttribute("role", "status");
+
+  // Collapsible Drawer (Avatar Manager + Local AI Settings)
+  const drawer = el("details", "airi-drawer", main);
+  const drawerSummary = el("summary", "", drawer, "Avatar Manager & Settings");
+
+  // Avatar roster inside drawer
+  const emptyScene = el("p", "airi-empty", drawer, "Import a VRM to add a desktop companion.");
+  const avatarLabel = el("label", "", drawer, "Active Character");
+  const avatarSelect = el("select", "", avatarLabel);
   avatarSelect.onchange = async () => {
     try {
       updateRoster(await saveGeneralConfigPatch({ focusedAvatarId: avatarSelect.value }));
@@ -67,9 +131,13 @@ async function mountShell() {
       status.textContent = error.message;
     }
   };
-  const importButton = value("button", "Import VRM", roster);
-  importButton.onclick = async () => {
+
+  const managerList = el("div", "avatar-manager-list", drawer);
+
+  const importButton = el("button", "airi-btn-primary", drawer, "+ Import VRM");
+  const runImport = async () => {
     importButton.disabled = true;
+    railImportBtn.disabled = true;
     try {
       const updated = await window.electronAPI.importAvatar();
       if (updated) {
@@ -80,117 +148,192 @@ async function mountShell() {
       status.textContent = error.message;
     } finally {
       importButton.disabled = false;
+      railImportBtn.disabled = false;
     }
   };
-  let avatarHidden = false;
-  const toggleAvatarButton = value("button", "Hide Avatar", roster);
-  toggleAvatarButton.onclick = () => {
-    avatarHidden = !avatarHidden;
-    document.querySelectorAll("canvas").forEach((c) => {
-      c.style.visibility = avatarHidden ? "hidden" : "visible";
-    });
-    toggleAvatarButton.textContent = avatarHidden ? "Show Avatar" : "Hide Avatar";
-    window.__syncViewerClickLock?.();
+  importButton.onclick = runImport;
+  railImportBtn.onclick = runImport;
+
+  // Local AI settings inside same drawer
+  const settingsWrap = el("div", "airi-settings-section", drawer);
+  const providerLabel = el("label", "", settingsWrap, "Provider");
+  const provider = el("select", "", providerLabel);
+  for (const pName of ["ollama", "lmstudio"]) {
+    const opt = el("option", "", provider, pName === "ollama" ? "Ollama" : "LM Studio");
+    opt.value = pName;
+  }
+  provider.value = config.provider || "ollama";
+  const endpoint = field(
+    settingsWrap,
+    "Local server URL",
+    config[provider.value]?.base_url || "http://localhost:11434",
+  );
+  const model = field(settingsWrap, "Model", config[provider.value]?.model || "");
+  provider.onchange = () => {
+    endpoint.value =
+      config[provider.value]?.base_url ||
+      (provider.value === "ollama" ? "http://localhost:11434" : "http://127.0.0.1:1234/v1");
+    model.value = config[provider.value]?.model || "";
   };
-  const manager = value("details", "", roster);
-  manager.open = true;
-  const managerSummary = value("summary", "Avatar Manager", manager);
-  const managerList = value("div", "", manager);
-  managerList.className = "avatar-manager-list";
-  const addInManager = value("button", "+ Add VRM", manager);
-  addInManager.onclick = () => importButton.click();
-  const transcript = value("div", "", panel);
-  transcript.className = "local-messages";
-  let attachedImage = null;
-  const groupLabel = value("label", "Group reply (up to 4 avatars) ", panel);
-  const group = document.createElement("input");
-  group.type = "checkbox";
-  groupLabel.append(group);
-  const attach = value("button", "Attach screen/window", panel);
-  attach.onclick = async () => {
+  const name = field(settingsWrap, "Character name", config.name || "AikoMate");
+  const personality = field(
+    settingsWrap,
+    "Personality",
+    config.currentPersonality || "",
+    "textarea",
+  );
+  const save = el("button", "airi-btn-primary", settingsWrap, "Save Settings");
+  save.onclick = async () => {
     try {
-      attachedImage = await window.electronAPI.captureLocalImage();
-      attach.textContent = attachedImage
-        ? "Image attached — click to replace"
-        : "Attach screen/window";
+      const patch = {
+        provider: provider.value,
+        [provider.value]: {
+          base_url: endpoint.value.trim(),
+          model: model.value.trim(),
+        },
+        name: name.value.trim() || "AikoMate",
+        currentPersonality: personality.value,
+      };
+      if (config.focusedAvatarId) {
+        patch.avatars = config.avatars.map((avatar) =>
+          avatar.id === config.focusedAvatarId
+            ? { ...avatar, name: patch.name, personality: patch.currentPersonality }
+            : avatar,
+        );
+      }
+      updateRoster(await saveGeneralConfigPatch(patch));
+      status.textContent = "Settings saved locally.";
     } catch (error) {
       status.textContent = error.message;
     }
   };
-  const input = field(panel, "Message", "", "textarea");
-  const send = value("button", "Send", panel),
-    status = value("p", "", panel);
-  status.setAttribute("role", "status");
-  const stop = value("button", "Stop reply", panel);
-  stop.onclick = () => {
-    void sendBackendMessage({ type: "cancel_turn" }).catch((error) => {
+  const quit = el("button", "airi-btn-danger", settingsWrap, "Quit AikoMate");
+  quit.onclick = () => window.electronAPI.quitApp();
+
+  railSettingsBtn.onclick = () => {
+    drawer.open = !drawer.open;
+    railSettingsBtn.classList.toggle("is-active", drawer.open);
+  };
+
+  // === BOTTOM COMPOSER (matching AIRI screenshot) ===
+  const composer = el("div", "airi-composer", main);
+  const input = document.createElement("textarea");
+  input.className = "airi-input";
+  input.placeholder = "Say something...";
+  input.rows = 2;
+  composer.append(input);
+
+  const composerBar = el("div", "airi-composer-bar", composer);
+  const composerLeft = el("div", "airi-composer-left", composerBar);
+  let attachedImage = null;
+  const attach = el("button", "airi-icon-btn", composerLeft, "Attach");
+  attach.title = "Attach screen/window";
+  attach.onclick = async () => {
+    try {
+      attachedImage = await window.electronAPI.captureLocalImage();
+      attach.textContent = attachedImage ? "Attached" : "Attach";
+      attach.classList.toggle("is-active", Boolean(attachedImage));
+    } catch (error) {
       status.textContent = error.message;
+    }
+  };
+
+  const groupLabel = el("label", "airi-group-toggle", composerLeft);
+  const group = document.createElement("input");
+  group.type = "checkbox";
+  groupLabel.append(group, document.createTextNode(" Group"));
+
+  const stop = el("button", "airi-icon-btn", composerLeft, "Stop");
+  stop.onclick = () => {
+    void sendBackendMessage({ type: "cancel_active_turn" }).catch((err) => {
+      status.textContent = err.message;
     });
   };
-  send.onclick = async () => {
+
+  const composerRight = el("div", "airi-composer-right", composerBar);
+  const microphone = el("button", "airi-mic-btn", composerRight, "Mic");
+  microphone.title = "Record voice";
+  const send = el("button", "airi-send-btn", composerRight, "↑");
+  send.title = "Send message";
+
+  const addMessage = (role, text) => {
+    const bubble = el(
+      "div",
+      role === "user" ? "airi-bubble airi-bubble-user" : "airi-bubble airi-bubble-ai",
+      transcript,
+      text,
+    );
+    transcript.scrollTop = transcript.scrollHeight;
+    return bubble;
+  };
+
+  const submitMessage = async () => {
     const text = input.value.trim();
     if (!text) return;
-    input.value = "";
-    value("p", `You: ${text}`, transcript);
     send.disabled = true;
-    status.textContent = "Thinking locally…";
+    input.value = "";
+    status.textContent = "Thinking…";
+    addMessage("user", text);
     try {
       const result = await sendBackendMessage({
         type: group.checked ? "submit_group_turn" : "submit_text_turn",
         text,
-        ...(attachedImage ? { image: attachedImage } : {}),
+        image: attachedImage,
       });
-      if (!result.ok)
-        throw new Error(
-          result.error || result.message || "Local request failed.",
-        );
-      value(
-        "p",
-        `Companion: ${result.reply_text || result.speech || ""}`,
-        transcript,
-      );
+      attachedImage = null;
+      attach.textContent = "Attach";
+      attach.classList.remove("is-active");
+      if (!result.ok) throw new Error(result.error || "Local reply failed.");
+      for (const turn of result.turns || [{ name: result.name, reply_text: result.reply_text }]) {
+        addMessage("ai", turn.reply_text);
+      }
       status.textContent = result.speechWarning || "Ready";
     } catch (error) {
       status.textContent = error.message;
     } finally {
       send.disabled = false;
+      input.focus();
     }
   };
-  let recorder, stream;
-  const microphone = value("button", "Record voice", panel);
+
+  send.onclick = submitMessage;
+  input.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      void submitMessage();
+    }
+  };
+
+  let recorder, stream, chunks = [];
   microphone.onclick = async () => {
-    if (recorder?.state === "recording") {
+    if (recorder && recorder.state === "recording") {
       recorder.stop();
       return;
     }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: false,
-      });
-      const chunks = [];
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      chunks = [];
       recorder = new MediaRecorder(stream);
       recorder.ondataavailable = (event) => chunks.push(event.data);
       recorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
-        microphone.textContent = "Record voice";
+        microphone.textContent = "Mic";
+        microphone.classList.remove("is-active");
         send.disabled = true;
         status.textContent = "Transcribing locally…";
         try {
           const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
           let raw = "";
-          for (let offset = 0; offset < bytes.length; offset += 32768)
-            raw += String.fromCharCode(
-              ...bytes.subarray(offset, offset + 32768),
-            );
+          for (let offset = 0; offset < bytes.length; offset += 32768) {
+            raw += String.fromCharCode(...bytes.subarray(offset, offset + 32768));
+          }
           const result = await sendBackendMessage({
             type: "submit_audio_turn",
             audio: btoa(raw),
           });
-          if (!result.ok)
-            throw new Error(result.error || "Local transcription failed.");
-          value("p", `You: ${result.transcript}`, transcript);
-          value("p", `Companion: ${result.reply_text}`, transcript);
+          if (!result.ok) throw new Error(result.error || "Local transcription failed.");
+          addMessage("user", result.transcript);
+          addMessage("ai", result.reply_text);
           status.textContent = result.speechWarning || "Ready";
         } catch (error) {
           status.textContent = error.message;
@@ -199,124 +342,71 @@ async function mountShell() {
         }
       };
       recorder.start();
-      microphone.textContent = "Stop recording";
+      microphone.textContent = "Stop";
+      microphone.classList.add("is-active");
     } catch (error) {
       stream?.getTracks().forEach((track) => track.stop());
       status.textContent = error.message;
     }
   };
-  const settings = value("details", "", panel);
-  value("summary", "Local AI & character settings", settings);
-  const provider = value("select", "", settings);
-  for (const name of ["ollama", "lmstudio"]) {
-    const option = value(
-      "option",
-      name === "ollama" ? "Ollama" : "LM Studio",
-      provider,
-    );
-    option.value = name;
-  }
-  provider.value = config.provider || "ollama";
-  const endpoint = field(
-    settings,
-    "Local server URL",
-    config[provider.value]?.base_url || "http://127.0.0.1:11434",
-  );
-  const model = field(settings, "Model", config[provider.value]?.model || "");
-  provider.onchange = () => {
-    endpoint.value =
-      config[provider.value]?.base_url ||
-      (provider.value === "ollama"
-        ? "http://127.0.0.1:11434"
-        : "http://127.0.0.1:1234/v1");
-    model.value = config[provider.value]?.model || "";
-  };
-  const name = field(settings, "Character name", config.name || "AikoMate");
-  const personality = field(
-    settings,
-    "Personality",
-    config.currentPersonality || "",
-    "textarea",
-  );
-  const voice = value("select", "", settings);
-  for (const engine of ["none", "kokoro", "pocket"]) {
-    const option = value(
-      "option",
-      engine === "none" ? "Text only" : engine,
-      voice,
-    );
-    option.value = engine;
-  }
-  voice.value = config.tts?.engine || "none";
-  const quality = field(
-    settings,
-    "Rendering quality (0–3)",
-    config.quality ?? 3,
-    "number",
-  );
-  quality.min = 0;
-  quality.max = 3;
-  const performance = field(
-    settings,
-    "Performance level (0–3)",
-    config.performance ?? 3,
-    "number",
-  );
-  performance.min = 0;
-  performance.max = 3;
-  const save = value("button", "Save settings", settings);
-  save.onclick = async () => {
-    try {
-      config = await saveGeneralConfigPatch({
-        quality: Math.max(0, Math.min(3, Number(quality.value))),
-        performance: Math.max(0, Math.min(3, Number(performance.value))),
-        provider: provider.value,
-        [provider.value]: { base_url: endpoint.value, model: model.value },
-        ...(config.focusedAvatarId
-          ? { avatars: config.avatars.map((avatar) =>
-              avatar.id === config.focusedAvatarId
-                ? { ...avatar, name: name.value, personality: personality.value }
-                : avatar,
-            ) }
-          : { name: name.value, currentPersonality: personality.value }),
-        tts: { ...config.tts, engine: voice.value },
-      });
-      status.textContent =
-        "Settings saved. Local models and optional voice packages must be installed.";
-    } catch (error) {
-      status.textContent = error.message;
-    }
-  };
+
   function updateRoster(next) {
     const previousFocus = config.focusedAvatarId;
     config = next;
-    const avatars = config.avatars;
+    const avatars = config.avatars || [];
     const focused = avatars.find((avatar) => avatar.id === config.focusedAvatarId);
-    const existing = avatarSelect.options;
-    if (avatars.length !== existing.length || avatars.some((avatar, index) =>
-      existing[index].value !== avatar.id ||
-      existing[index].text !== (avatar.name || avatar.id)
-    )) {
-      avatarSelect.replaceChildren(...avatars.map((avatar) =>
-        new Option(avatar.name || avatar.id, avatar.id)
-      ));
-    }
+
+    // Header badge & name
+    const activeTitle = focused?.name || config.name || "AikoMate";
+    headerName.textContent = activeTitle;
+    headerBadge.textContent = activeTitle.slice(0, 1).toUpperCase();
+    headerSub.textContent = `${config.provider || "ollama"} · ${config[config.provider || "ollama"]?.model || "no model"}`;
+
+    // Left rail avatar icons
+    railAvatars.replaceChildren(
+      ...avatars.map((avatar) => {
+        const isActive = avatar.id === config.focusedAvatarId;
+        const b = el(
+          "button",
+          `airi-rail-avatar${isActive ? " is-active" : ""}`,
+          railAvatars,
+          (avatar.name || "A").slice(0, 1).toUpperCase(),
+        );
+        b.title = avatar.name || avatar.id;
+        b.onclick = async () => {
+          try {
+            updateRoster(await saveGeneralConfigPatch({ focusedAvatarId: avatar.id }));
+          } catch (error) {
+            status.textContent = error.message;
+          }
+        };
+        return b;
+      }),
+    );
+
+    // Dropdown
+    avatarSelect.replaceChildren(
+      ...avatars.map((avatar) => new Option(avatar.name || avatar.id, avatar.id)),
+    );
     avatarSelect.value = config.focusedAvatarId || "";
     avatarLabel.hidden = !avatars.length;
     emptyScene.hidden = avatars.length > 0;
-    managerSummary.textContent = `Avatar Manager (${avatars.length})`;
+    drawerSummary.textContent = `Avatar Manager (${avatars.length}) & Settings`;
+
+    // Manager list
     managerList.replaceChildren(
       ...avatars.map((avatar) => {
-        const row = document.createElement("div");
-        row.className = "avatar-manager-row";
+        const row = el("div", "avatar-manager-row", managerList);
         const isActive = avatar.id === config.focusedAvatarId;
-        const label = document.createElement("span");
-        label.className = "avatar-manager-name";
-        label.textContent = (avatar.name || avatar.id) + (isActive ? " (Active)" : "");
-        const actions = document.createElement("span");
-        actions.className = "avatar-manager-actions";
+        el(
+          "span",
+          "avatar-manager-name",
+          row,
+          (avatar.name || avatar.id) + (isActive ? " (Active)" : ""),
+        );
+        const actions = el("span", "avatar-manager-actions", row);
         if (!isActive) {
-          const useBtn = value("button", "Use", actions);
+          const useBtn = el("button", "", actions, "Use");
           useBtn.onclick = async () => {
             try {
               updateRoster(await saveGeneralConfigPatch({ focusedAvatarId: avatar.id }));
@@ -326,7 +416,7 @@ async function mountShell() {
             }
           };
         }
-        const removeBtn = value("button", "Remove", actions);
+        const removeBtn = el("button", "airi-btn-danger", actions, "Remove");
         removeBtn.onclick = async () => {
           try {
             const remaining = config.avatars.filter((item) => item.id !== avatar.id);
@@ -345,10 +435,10 @@ async function mountShell() {
             status.textContent = error.message;
           }
         };
-        row.append(label, actions);
         return row;
       }),
     );
+
     group.disabled = avatars.length < 2;
     if (group.disabled) group.checked = false;
     if (previousFocus !== config.focusedAvatarId) {
@@ -358,19 +448,13 @@ async function mountShell() {
   }
 
   updateRoster(config);
-  const initialAvatar = config.avatars.find((avatar) => avatar.id === config.focusedAvatarId);
-  if (initialAvatar) {
-    name.value = initialAvatar.name;
-    personality.value = initialAvatar.personality || "";
-  }
   window.electronAPI.onJsonUpdated(({ generalConfig }) => updateRoster(generalConfig));
-  const quit = value("button", "Quit AikoMate", panel);
-  quit.onclick = () => window.electronAPI.quitApp();
   void connectBackendWs().catch((error) => {
     status.textContent = error.message;
   });
   return panel;
 }
+
 export async function openHomeIsland() {
   await initHomeIslandShell();
   panel.hidden = false;
@@ -383,8 +467,7 @@ export function toggleHomeIsland() {
   else closeHomeIsland();
 }
 export const isHomeIslandVisible = () => Boolean(panel && !panel.hidden);
-export const getHomeIslandMode = () =>
-  isHomeIslandVisible() ? "open" : "closed";
+export const getHomeIslandMode = () => (isHomeIslandVisible() ? "open" : "closed");
 export const isHomeIslandPanelTarget = (target) =>
   Boolean(target?.closest?.(".local-panel, .local-launcher, .local-error"));
 export const isHomeIslandDropZoneVisible = () => false;

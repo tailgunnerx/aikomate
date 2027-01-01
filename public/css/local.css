@@ -1,140 +1,288 @@
+/* AIRI-layout solid panel — zero transparency, hard borders, clean structure */
 .local-panel,
 .local-launcher,
 .local-error {
   font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
-  color: #1e293b;
+  color: #18181b;
   background: #ffffff;
   border: 1px solid #cbd5e1;
-  border-radius: 2px;
+  border-radius: 0;
   position: fixed;
   z-index: 10000;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.2);
   pointer-events: auto;
 }
+
 .local-launcher {
   bottom: 20px;
   right: 20px;
   padding: 10px 18px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  background: #06b6d4;
+  background: #22b8cf;
   color: #ffffff;
-  border: 1px solid #0891b2;
+  border: 1px solid #0c8599;
   cursor: pointer;
 }
 .local-launcher:hover {
-  background: #0891b2;
-  border-color: #0e7490;
+  background: #15aabf;
 }
-.local-panel {
+
+.airi-shell {
   left: 24px;
   top: 24px;
-  width: 372px;
-  max-height: 86vh;
-  overflow: auto;
-  padding: 14px;
+  width: 440px;
+  height: 620px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+  padding: 0;
   box-sizing: border-box;
 }
 .local-panel[hidden],
 .local-panel [hidden] {
-  display: none;
+  display: none !important;
 }
-.local-panel header {
+
+/* === Left Vertical Rail === */
+.airi-rail {
+  width: 56px;
+  flex-shrink: 0;
+  background: #e4e4e7;
+  border-right: 1px solid #cbd5e1;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: center;
-  cursor: move;
-  touch-action: none;
-  padding-bottom: 10px;
-  margin-bottom: 10px;
-  border-bottom: 2px solid #06b6d4;
+  justify-content: space-between;
+  padding: 10px 0;
+  gap: 8px;
 }
-.local-panel header strong {
+.airi-rail-group,
+.airi-rail-avatars {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.airi-rail-avatars {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+.airi-rail-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  background: #f4f4f5;
+  color: #3f3f46;
+  border: 1px solid #cbd5e1;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.airi-rail-btn:hover,
+.airi-rail-btn.is-active {
+  background: #e3fafc;
+  border-color: #22b8cf;
+  color: #0b7285;
+}
+.airi-rail-avatar {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  margin: 0;
+  background: #ffffff;
+  color: #27272a;
+  border: 2px solid #a1a1aa;
   font-size: 14px;
   font-weight: 700;
-  color: #0f172a;
-}
-.local-panel button,
-.local-error button {
-  background: #f1f5f9;
-  color: #0f172a;
-  border: 1px solid #cbd5e1;
-  border-radius: 2px;
-  padding: 6px 10px;
-  margin: 4px 4px 4px 0;
   cursor: pointer;
-  font-weight: 500;
 }
-.local-panel button:hover,
-.local-error button:hover {
-  background: #ecfeff;
-  border-color: #06b6d4;
-  color: #0e7490;
+.airi-rail-avatar.is-active {
+  border-color: #22b8cf;
+  background: #e3fafc;
+  color: #0b7285;
 }
-.local-panel button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.local-panel input,
-.local-panel select,
-.local-panel textarea {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 8px 10px;
-  margin: 4px 0 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 2px;
-  background: #f8fafc;
-  color: #0f172a;
-}
-.local-panel input:focus,
-.local-panel select:focus,
-.local-panel textarea:focus {
-  outline: none;
-  border-color: #06b6d4;
+
+/* === Main Column === */
+.airi-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   background: #ffffff;
 }
-.local-panel label {
+
+/* Top Header */
+.airi-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: #fafafa;
+  border-bottom: 1px solid #e4e4e7;
+  cursor: move;
+  touch-action: none;
+  flex-shrink: 0;
+}
+.airi-header-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.airi-avatar-badge {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: #e3fafc;
+  border: 2px solid #22b8cf;
+  color: #0b7285;
+  font-weight: 700;
+  font-size: 14px;
+}
+.airi-header-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.airi-header-text strong {
+  font-size: 13px;
+  color: #09090b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.airi-header-sub {
+  font-size: 11px;
+  color: #71717a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.airi-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* Transcript Area */
+.airi-transcript {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #ffffff;
+}
+.airi-status-card {
+  padding: 10px 12px;
+  background: #f3f0ff;
+  border: 1px solid #d0bfff;
+  border-left: 3px solid #7950f2;
+}
+.airi-status-text {
+  margin: 0;
+  font-size: 12px;
+  color: #4c1d95;
+}
+.airi-bubble {
+  padding: 9px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  max-width: 92%;
+}
+.airi-bubble-user {
+  align-self: flex-end;
+  background: #f4f4f5;
+  border: 1px solid #e4e4e7;
+  color: #18181b;
+}
+.airi-bubble-ai {
+  align-self: flex-start;
+  background: #e3fafc;
+  border: 1px solid #99e9f2;
+  color: #0b7285;
+}
+
+/* Collapsible Drawer (Avatar Manager & Settings) */
+.airi-drawer {
+  flex-shrink: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  border-top: 1px solid #e4e4e7;
+  background: #f4f4f5;
+  padding: 8px 12px;
+}
+.airi-drawer summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: #27272a;
+  user-select: none;
+}
+.airi-empty {
+  font-size: 12px;
+  color: #71717a;
+  margin: 6px 0;
+}
+.airi-drawer label {
   display: block;
   margin-top: 8px;
   font-size: 11px;
   font-weight: 600;
-  color: #475569;
+  color: #52525b;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
-.local-panel details {
-  margin-top: 10px;
-  padding: 8px 10px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
+.airi-drawer input,
+.airi-drawer select,
+.airi-drawer textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  margin: 3px 0 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #18181b;
+  font: inherit;
+  font-size: 12px;
 }
-.local-panel summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: #0f172a;
+.airi-settings-section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #d4d4d8;
 }
+
+/* Avatar Manager List */
 .avatar-manager-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   margin: 8px 0;
 }
 .avatar-manager-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
+  gap: 6px;
+  padding: 5px 8px;
   border: 1px solid #cbd5e1;
-  border-radius: 2px;
   background: #ffffff;
 }
 .avatar-manager-name {
   font-size: 12px;
   font-weight: 500;
-  color: #0f172a;
+  color: #18181b;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -145,46 +293,129 @@
   gap: 4px;
   flex-shrink: 0;
 }
+
+/* Buttons */
+.airi-icon-btn,
+.airi-btn-primary,
+.airi-btn-danger,
 .avatar-manager-actions button {
-  margin: 0;
-  padding: 3px 8px;
-  font-size: 11px;
+  background: #f4f4f5;
+  color: #18181b;
+  border: 1px solid #cbd5e1;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
 }
-.local-messages {
-  max-height: 220px;
-  overflow: auto;
-  white-space: pre-wrap;
-  padding: 8px;
-  margin: 8px 0;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
+.airi-icon-btn:hover,
+.airi-icon-btn.is-active,
+.avatar-manager-actions button:hover {
+  background: #e3fafc;
+  border-color: #22b8cf;
+  color: #0b7285;
 }
-.local-messages p {
-  margin: 6px 0;
-  padding: 7px 10px;
-  border: 1px solid #e2e8f0;
-  border-left: 3px solid #06b6d4;
-  background: #ecfeff;
-  color: #0e7490;
+.airi-btn-primary {
+  background: #22b8cf;
+  color: #ffffff;
+  border-color: #0c8599;
+  margin: 4px 4px 4px 0;
+}
+.airi-btn-primary:hover {
+  background: #15aabf;
+}
+.airi-btn-danger {
+  background: #fff5f5;
+  color: #c92a2a;
+  border-color: #ffc9c9;
+}
+.airi-btn-danger:hover {
+  background: #ffe3e3;
+  border-color: #fa5252;
+}
+
+/* Bottom Composer */
+.airi-composer {
+  flex-shrink: 0;
+  padding: 10px 12px;
+  border-top: 1px solid #cbd5e1;
+  background: #fafafa;
+}
+.airi-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  resize: none;
+  padding: 8px 10px;
+  margin: 0 0 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #18181b;
+  font: inherit;
   font-size: 13px;
 }
-.local-panel p[role="status"] {
-  margin: 6px 0;
-  padding: 6px 8px;
-  border: 1px solid #ddd6fe;
-  background: #f3f0ff;
-  color: #5b21b6;
+.airi-input:focus {
+  outline: none;
+  border-color: #22b8cf;
+}
+.airi-composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.airi-composer-left,
+.airi-composer-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.airi-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 12px;
+  color: #52525b;
+  cursor: pointer;
 }
-.local-panel p[role="status"]:empty {
-  display: none;
+.airi-mic-btn {
+  padding: 6px 12px;
+  background: #e3fafc;
+  color: #0b7285;
+  border: 1px solid #22b8cf;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
 }
+.airi-mic-btn.is-active {
+  background: #ffe3e3;
+  color: #c92a2a;
+  border-color: #fa5252;
+}
+.airi-send-btn {
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  background: #22b8cf;
+  color: #ffffff;
+  border: 1px solid #0c8599;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.airi-send-btn:hover {
+  background: #15aabf;
+}
+.airi-send-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .local-error {
   left: 30%;
   top: 30%;
   max-width: 420px;
-  padding: 18px;
-  border-left: 4px solid #7c3aed;
+  padding: 16px;
+  border-left: 4px solid #7950f2;
   background: #f3f0ff;
   color: #3b0764;
 }
