@@ -24,7 +24,11 @@ const {
   dialog,
   session,
   desktopCapturer,
+  Tray,
+  Menu,
+  nativeImage,
 } = electron;
+let tray = null;
 const root = path.dirname(fileURLToPath(import.meta.url));
 app.setName("AikoMate Open Source");
 app.commandLine.appendSwitch("disable-background-networking");
@@ -335,13 +339,15 @@ app
             _contents.getURL() === APP_ORIGIN + "/index.html",
         ),
     );
+    const logoPath = path.join(root, "media", "art", "logo.png");
+    const appIcon = fs.existsSync(logoPath) ? nativeImage.createFromPath(logoPath) : null;
     viewer = createViewerWindow({
       BrowserWindow,
       screen,
       isDev: true,
       devUrl: APP_ORIGIN + "/index.html",
       rendererFile: "",
-      getIcon: () => undefined,
+      getIcon: () => appIcon || undefined,
       webPreferences: {
         preload: path.join(root, "preload.cjs"),
         contextIsolation: true,
@@ -357,6 +363,31 @@ app
     });
     registerViewerWindowIpc({ ipc, viewer, tracking, screen });
     viewer.create();
+    if (appIcon && !appIcon.isEmpty()) {
+      tray = new Tray(appIcon.resize({ width: 16, height: 16 }));
+      tray.setToolTip("AikoMate Open Source");
+      const showWindow = () => {
+        if (window && !window.isDestroyed()) {
+          if (window.isMinimized()) window.restore();
+          window.show();
+          window.focus();
+        }
+      };
+      tray.setContextMenu(
+        Menu.buildFromTemplate([
+          { label: "Show AikoMate", click: showWindow },
+          {
+            label: "Reload",
+            click: () => {
+              if (window && !window.isDestroyed()) window.reload();
+            },
+          },
+          { type: "separator" },
+          { label: "Quit AikoMate", click: () => app.quit() },
+        ]),
+      );
+      tray.on("click", showWindow);
+    }
   })
   .catch((error) => {
     console.error(error);
