@@ -23,6 +23,14 @@ async function mountShell() {
   button.onclick = toggleHomeIsland;
   panel = value("section", "", document.body);
   panel.className = "local-panel";
+  const lockUi = () => window.electronAPI?.setClickLock?.(true);
+  const unlockUi = () => window.__syncViewerClickLock?.();
+  button.addEventListener("pointerenter", lockUi);
+  button.addEventListener("pointerleave", unlockUi);
+  panel.addEventListener("pointerenter", lockUi);
+  panel.addEventListener("pointermove", lockUi);
+  panel.addEventListener("pointerleave", unlockUi);
+  window.electronAPI?.setClickLock?.(true);
   const heading = value("header", "", panel);
   value("strong", "AikoMate · Local AI", heading);
   const close = value("button", "Hide", heading);

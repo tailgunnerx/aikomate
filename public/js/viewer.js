@@ -2281,7 +2281,10 @@ window.__markAvatarIslandInteractionDirty = markInteractionDirty;
 /** Force Electron click-lock to match interaction + modal state (avoids desync after dialogs). */
 function syncViewerClickLockNow() {
   if (!window.electronAPI?.setClickLock || dragging) return;
-  const shouldLock = updateInteraction() || isUserErrorDialogVisible();
+  const overLocalUi = Boolean(
+    document.querySelector(".local-panel:not([hidden]), .local-error:not([hidden]), .local-launcher:hover")
+  );
+  const shouldLock = overLocalUi || updateInteraction() || isUserErrorDialogVisible();
   isClickLocked = shouldLock;
   window.electronAPI.setClickLock(isClickLocked);
 }
