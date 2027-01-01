@@ -230,7 +230,12 @@ class LocalCompanion:
                     installed = await local_ollama_model(client, endpoint, model)
                     response = await client.post(
                         endpoint + "/api/chat",
-                        json={"model": installed, "messages": messages, "stream": False},
+                        json={
+                            "model": installed,
+                            "messages": messages,
+                            "stream": False,
+                            "think": False,
+                        },
                     )
                     response.raise_for_status()
                     reply = str(response.json().get("message", {}).get("content") or "")

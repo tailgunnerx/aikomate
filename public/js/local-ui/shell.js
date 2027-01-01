@@ -82,6 +82,16 @@ async function mountShell() {
       importButton.disabled = false;
     }
   };
+  let avatarHidden = false;
+  const toggleAvatarButton = value("button", "Hide Avatar", roster);
+  toggleAvatarButton.onclick = () => {
+    avatarHidden = !avatarHidden;
+    document.querySelectorAll("canvas").forEach((c) => {
+      c.style.visibility = avatarHidden ? "hidden" : "visible";
+    });
+    toggleAvatarButton.textContent = avatarHidden ? "Show Avatar" : "Hide Avatar";
+    window.__syncViewerClickLock?.();
+  };
   const transcript = value("div", "", panel);
   transcript.className = "local-messages";
   let attachedImage = null;
